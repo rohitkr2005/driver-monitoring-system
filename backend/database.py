@@ -41,10 +41,17 @@ IS_RENDER = bool(os.environ.get("RENDER"))
 
 
 def _sanitize_postgres_url(url: str) -> str:
-    """Normalize postgres:// scheme and safely percent-encode special chars (like @) in passwords."""
+    """Normalize postgres:// scheme, enforce psycopg2 driver, and safely percent-encode password chars."""
     url = url.strip().strip('"').strip("'")
     if url.startswith("postgres://"):
-        url = url.replace("postgres://", "postgresql://", 1)
+        url = url.replace("postgres://", "postgresql+psycopg2://", 1)
+    elif url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
+    elif url.startswith("postgresql+psycopg://"):
+        try:
+            import psycopg  # type: ignore  # noqa: F401
+        except ImportError:
+            url = url.replace("postgresql+psycopg://", "postgresql+psycopg2://", 1)
 
     if "://" not in url or "@" not in url:
         return url
