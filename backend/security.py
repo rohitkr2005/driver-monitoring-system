@@ -11,7 +11,7 @@ import bcrypt
 from fastapi import Depends, Header, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
-from backend.database import SessionLocal, get_db, init_db
+from backend.database import get_db, init_db
 from backend.models import Admin
 
 SESSION_COOKIE_NAME = "sdv_session"
@@ -144,7 +144,12 @@ def get_optional_admin_for_page(request: Request) -> Optional[Admin]:
     if not init_db():
         return None
 
-    db = SessionLocal()
+    from backend import database
+
+    if database.SessionLocal is None:
+        return None
+
+    db = database.SessionLocal()
     try:
         admin = db.query(Admin).filter(Admin.id == int(payload["sub"])).first()
         if admin:

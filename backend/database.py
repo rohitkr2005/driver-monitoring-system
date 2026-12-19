@@ -1,7 +1,10 @@
 import os
 from pathlib import Path
+from urllib.parse import quote, unquote
+
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.pool import NullPool
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -37,6 +40,25 @@ IS_VERCEL = bool(os.environ.get("VERCEL"))
 IS_RENDER = bool(os.environ.get("RENDER"))
 
 
+def _sanitize_postgres_url(url: str) -> str:
+    """Normalize postgres:// scheme and safely percent-encode special chars (like @) in passwords."""
+    url = url.strip().strip('"').strip("'")
+    if url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql://", 1)
+
+    if "://" not in url or "@" not in url:
+        return url
+
+    scheme, rest = url.split("://", 1)
+    auth, host_part = rest.rsplit("@", 1)
+    if ":" not in auth:
+        return f"{scheme}://{auth}@{host_part}"
+
+    user, raw_password = auth.split(":", 1)
+    safe_password = quote(unquote(raw_password), safe="")
+    return f"{scheme}://{user}:{safe_password}@{host_part}"
+
+
 def _resolve_database_url() -> tuple[str, str | None]:
     """Return (normalized_url, warning_message)."""
     use_sqlite = os.environ.get("USE_SQLITE", "").strip().lower() in ("1", "true", "yes")
@@ -47,20 +69,20 @@ def _resolve_database_url() -> tuple[str, str | None]:
             return (
                 "sqlite:////tmp/driver_monitoring.db",
                 "DATABASE_URL is not set on Vercel. Using temporary /tmp SQLite (data resets on cold start). "
-                "Add a PostgreSQL DATABASE_URL (Neon, Supabase, or Render External URL) in Vercel Environment Variables.",
+                "Add your Supabase PostgreSQL DATABASE_URL in Vercel Environment Variables.",
             )
         sqlite_path = BASE_DIR / "driver_monitoring.db"
         return f"sqlite:///{sqlite_path.as_posix()}", None
 
-    url = raw_url.strip().strip('"').strip("'")
-    if url.startswith("postgres://"):
-        url = url.replace("postgres://", "postgresql://", 1)
+    url = _sanitize_postgres_url(raw_url)
+
+    if "[YOUR-PASSWORD]" in raw_url or "[your-password]" in raw_url.lower():
+        return url, "DATABASE_URL still contains the placeholder [YOUR-PASSWORD]. Replace it with your actual Supabase database password."
 
     if "dpg-" in url and "@" in url and ".render.com" not in url and not IS_RENDER:
         warning = (
             "DATABASE_URL uses a Render INTERNAL hostname (missing .render.com domain). "
-            "It cannot be reached from Vercel or your local machine. Switch to your Render External Database URL "
-            "or a Neon/Supabase PostgreSQL URL (or set USE_SQLITE=true for local development)."
+            "It cannot be reached from Vercel or your local machine. Switch to Supabase or your Render External Database URL."
         )
         print(f"[SafeDriveVisionAI WARNING] {warning}")
         return url, warning
@@ -71,21 +93,30 @@ def _resolve_database_url() -> tuple[str, str | None]:
 DATABASE_URL, DB_CONFIG_WARNING = _resolve_database_url()
 IS_SQLITE = DATABASE_URL.startswith("sqlite")
 
-connect_args = {"check_same_thread": False} if IS_SQLITE else {"connect_timeout": 6}
-engine_kwargs: dict = {
-    "connect_args": connect_args,
-    "pool_pre_ping": True,
-}
-if not IS_SQLITE:
-    engine_kwargs["pool_recycle"] = 300
-    engine_kwargs["pool_size"] = 5
-    engine_kwargs["max_overflow"] = 10
-
-engine = create_engine(DATABASE_URL, **engine_kwargs)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
+engine = None
+SessionLocal = None
 _schema_initialized = False
 _last_init_error: str | None = None
+
+try:
+    connect_args = {"check_same_thread": False} if IS_SQLITE else {"connect_timeout": 8}
+    engine_kwargs: dict = {
+        "connect_args": connect_args,
+        "pool_pre_ping": True,
+    }
+    if not IS_SQLITE:
+        if IS_VERCEL:
+            engine_kwargs["poolclass"] = NullPool
+        else:
+            engine_kwargs["pool_recycle"] = 300
+            engine_kwargs["pool_size"] = 5
+            engine_kwargs["max_overflow"] = 10
+
+    engine = create_engine(DATABASE_URL, **engine_kwargs)
+    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+except Exception as exc:
+    _last_init_error = DB_CONFIG_WARNING or f"Invalid DATABASE_URL: {exc}"
+    print(f"[SafeDriveVisionAI DB INIT ERROR] {_last_init_error}")
 
 
 class Base(DeclarativeBase):
@@ -101,40 +132,75 @@ def get_db_status() -> dict:
     }
 
 
-def _ensure_column(table_name: str, column_name: str, ddl_type: str) -> None:
+def _apply_legacy_migrations() -> None:
+    """Safely add any missing columns to pre-existing tables in a single fast round-trip."""
+    if engine is None:
+        return
+
+    if not IS_SQLITE:
+        # PostgreSQL supports ADD COLUMN IF NOT EXISTS natively — 1 fast batch execution
+        stmts = [
+            "ALTER TABLE admins ADD COLUMN IF NOT EXISTS email VARCHAR(255)",
+            "ALTER TABLE admins ADD COLUMN IF NOT EXISTS full_name VARCHAR(120)",
+            "ALTER TABLE admins ADD COLUMN IF NOT EXISTS role VARCHAR(32) DEFAULT 'admin'",
+            "ALTER TABLE admins ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ",
+            "ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS driver_name VARCHAR(120)",
+            "ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS vehicle_model VARCHAR(120)",
+            "ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS status VARCHAR(32) DEFAULT 'active'",
+            "ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ",
+            "ALTER TABLE alerts ADD COLUMN IF NOT EXISTS severity VARCHAR(32) DEFAULT 'warning'",
+            "ALTER TABLE alerts ADD COLUMN IF NOT EXISTS details VARCHAR(500)",
+            "ALTER TABLE alerts ADD COLUMN IF NOT EXISTS acknowledged BOOLEAN DEFAULT FALSE",
+            "ALTER TABLE alerts ADD COLUMN IF NOT EXISTS acknowledged_at TIMESTAMPTZ",
+        ]
+        with engine.begin() as conn:
+            conn.execute(text("; ".join(stmts)))
+        return
+
+    # SQLite fallback: inspect each table once
     inspector = inspect(engine)
-    if table_name not in inspector.get_table_names():
-        return
-    existing_cols = {col["name"] for col in inspector.get_columns(table_name)}
-    if column_name in existing_cols:
-        return
+    existing_tables = set(inspector.get_table_names())
+    migrations = {
+        "admins": [
+            ("email", "VARCHAR(255)"),
+            ("full_name", "VARCHAR(120)"),
+            ("role", "VARCHAR(32) DEFAULT 'admin'"),
+            ("created_at", "TIMESTAMP"),
+        ],
+        "vehicles": [
+            ("driver_name", "VARCHAR(120)"),
+            ("vehicle_model", "VARCHAR(120)"),
+            ("status", "VARCHAR(32) DEFAULT 'active'"),
+            ("created_at", "TIMESTAMP"),
+        ],
+        "alerts": [
+            ("severity", "VARCHAR(32) DEFAULT 'warning'"),
+            ("details", "VARCHAR(500)"),
+            ("acknowledged", "BOOLEAN DEFAULT 0"),
+            ("acknowledged_at", "TIMESTAMP"),
+        ],
+    }
     with engine.begin() as conn:
-        conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {ddl_type}"))
+        for table_name, cols in migrations.items():
+            if table_name not in existing_tables:
+                continue
+            existing_cols = {c["name"] for c in inspector.get_columns(table_name)}
+            for col_name, ddl_type in cols:
+                if col_name not in existing_cols:
+                    conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {ddl_type}"))
 
 
 def init_db() -> bool:
     """Create missing tables and safely migrate legacy columns. Never crashes app startup."""
     global _schema_initialized, _last_init_error
+    if engine is None or SessionLocal is None:
+        return False
+
     try:
         import backend.models  # noqa: F401
 
         Base.metadata.create_all(bind=engine)
-
-        bool_default = "BOOLEAN DEFAULT FALSE" if not IS_SQLITE else "BOOLEAN DEFAULT 0"
-        _ensure_column("admins", "email", "VARCHAR(255)")
-        _ensure_column("admins", "full_name", "VARCHAR(120)")
-        _ensure_column("admins", "role", "VARCHAR(32) DEFAULT 'admin'")
-        _ensure_column("admins", "created_at", "TIMESTAMP")
-
-        _ensure_column("vehicles", "driver_name", "VARCHAR(120)")
-        _ensure_column("vehicles", "vehicle_model", "VARCHAR(120)")
-        _ensure_column("vehicles", "status", "VARCHAR(32) DEFAULT 'active'")
-        _ensure_column("vehicles", "created_at", "TIMESTAMP")
-
-        _ensure_column("alerts", "severity", "VARCHAR(32) DEFAULT 'warning'")
-        _ensure_column("alerts", "details", "VARCHAR(500)")
-        _ensure_column("alerts", "acknowledged", bool_default)
-        _ensure_column("alerts", "acknowledged_at", "TIMESTAMP")
+        _apply_legacy_migrations()
 
         _schema_initialized = True
         _last_init_error = None
@@ -157,6 +223,9 @@ def get_db():
                 status_code=503,
                 detail=f"Database unavailable: {_last_init_error or 'Unable to connect to database.'}",
             )
+
+    if SessionLocal is None:
+        raise HTTPException(status_code=503, detail="Database session factory is not initialized.")
 
     db = SessionLocal()
     try:
