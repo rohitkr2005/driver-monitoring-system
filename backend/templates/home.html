@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main>
+  <!-- HERO -->
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <div class="eyebrow">
+          <span class="pulse-dot"></span>
+          Edge-AI Driver Safety Platform v2.0
+        </div>
+        <h1>
+          Prevent Fatigue &amp; Distraction Before Accidents Happen with
+          <span class="gradient-text">SafeDriveVisionAI</span>
+        </h1>
+        <p class="hero-sub">
+          Real-time computer vision monitors driver drowsiness, yawning, head tilt, and mobile phone usage directly at the edge — streaming encrypted event alerts to your live fleet command dashboard.
+        </p>
+        <div class="hero-cta">
+          <a href="/dashboard" class="btn btn-primary btn-lg">
+            Open Command Dashboard
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </a>
+          <a href="{% if user %}/contact{% else %}/signup{% endif %}" class="btn btn-secondary btn-lg">
+            {% if user %}Talk to Our Team{% else %}Create Free Account{% endif %}
+          </a>
+        </div>
+        <div class="hero-trust">
+          <span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Zero cloud video storage
+          </span>
+          <span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            MediaPipe + YOLOv8
+          </span>
+          <span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Login-protected fleet console
+          </span>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE HUD PREVIEW -->
+      <div class="hud-card" aria-label="SafeDriveVisionAI Live Telemetry Preview">
+        <div class="hud-topbar">
+          <div class="hud-dots">
+            <span style="background:#f43f5e;"></span>
+            <span style="background:#fbbf24;"></span>
+            <span style="background:#10b981;"></span>
+            <span style="font-size:0.8rem;color:var(--text-400);margin-left:8px;font-family:var(--font-mono);">CAM-04 · RJ14AB1234</span>
+          </div>
+          <span class="hud-tag">LIVE PREVIEW</span>
+        </div>
+
+        <div class="hud-viewport">
+          <div class="hud-face-wrap">
+            <!-- Stylized Driver Landmark Wireframe -->
+            <svg width="118" height="132" viewBox="0 0 120 136" fill="none" aria-hidden="true">
+              <ellipse cx="60" cy="68" rx="40" ry="50" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="4 3"/>
+              <path d="M35 55 Q44 48 53 55 Q44 61 35 55Z" stroke="#34d399" stroke-width="2"/>
+              <path d="M67 55 Q76 48 85 55 Q76 61 67 55Z" stroke="#34d399" stroke-width="2"/>
+              <circle cx="44" cy="55" r="2.5" fill="#34d399"/>
+              <circle cx="76" cy="55" r="2.5" fill="#34d399"/>
+              <line x1="60" y1="54" x2="60" y2="79" stroke="#22d3ee" stroke-width="1.4" stroke-opacity="0.8"/>
+              <path d="M46 92 Q60 99 74 92" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+              <rect x="12" y="10" width="96" height="116" rx="10" stroke="#22d3ee" stroke-opacity="0.25" stroke-width="1"/>
+              <path d="M12 28 V10 H30 M90 10 H108 V28 M12 108 V126 H30 M90 126 H108 V108" stroke="#22d3ee" stroke-width="2.2"/>
+            </svg>
+
+            <div class="hud-metrics">
+              <div class="hud-metric">
+                <div class="hud-metric-label">Eye Aspect (EAR)</div>
+                <div class="hud-metric-val" style="color:var(--emerald-400);">0.32</div>
+                <div class="hud-bar"><div style="width:82%;background:var(--emerald-400);"></div></div>
+              </div>
+              <div class="hud-metric">
+                <div class="hud-metric-label">Mouth Aspect (MAR)</div>
+                <div class="hud-metric-val" style="color:var(--cyan-400);">0.28</div>
+                <div class="hud-bar"><div style="width:34%;background:var(--cyan-400);"></div></div>
+              </div>
+              <div class="hud-metric">
+                <div class="hud-metric-label">Head Tilt</div>
+                <div class="hud-metric-val" style="color:var(--text-100);">4.2°</div>
+                <div class="hud-bar"><div style="width:20%;background:#38bdf8;"></div></div>
+              </div>
+              <div class="hud-metric">
+                <div class="hud-metric-label">Phone Detection</div>
+                <div class="hud-metric-val" style="color:var(--emerald-400);">CLEAR</div>
+                <div class="hud-bar"><div style="width:100%;background:var(--emerald-500);"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-feed">
+          <div class="hud-event">
+            <div class="hud-event-left">
+              <span class="badge badge-critical">DROWSINESS</span>
+              <span>RJ14AB1234 · EAR 0.21</span>
+            </div>
+            <time>12s ago</time>
+          </div>
+          <div class="hud-event">
+            <div class="hud-event-left">
+              <span class="badge badge-warning">YAWNING</span>
+              <span>MH12DE8821 · MAR 0.71</span>
+            </div>
+            <time>2m ago</time>
+          </div>
+          <div class="hud-event">
+            <div class="hud-event-left">
+              <span class="badge badge-info">SYNC</span>
+              <span>Fleet telemetry active</span>
+            </div>
+            <time>Online</time>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- METRICS STRIP -->
+  <section class="stats-strip">
+    <div class="container">
+      <div class="stats-grid">
+        <div class="stat-tile">
+          <div class="stat-tile-value">&lt;120ms</div>
+          <div class="stat-tile-label">Edge Inference Latency</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-value">4</div>
+          <div class="stat-tile-label">AI Risk Detectors Active</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-value">24/7</div>
+          <div class="stat-tile-label">Cloud Alert Logging</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-value">100%</div>
+          <div class="stat-tile-label">Local Video Privacy</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" id="features">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">Core Capabilities</div>
+        <h2>Complete In-Cabin Safety Intelligence</h2>
+        <p>Every critical distraction signal is detected in real time, verified over consecutive frames to minimize false alarms, and logged centrally.</p>
+      </div>
+
+      <div class="features-grid">
+        <article class="card">
+          <div class="card-icon rose">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+          <h3>Drowsiness Detection (EAR)</h3>
+          <p>Tracks bilateral eye landmarks with MediaPipe to compute Eye Aspect Ratio across consecutive frames and trigger instant cabin audio plus cloud alerts.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon amber">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 15s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+          </div>
+          <h3>Yawning &amp; Fatigue Scoring</h3>
+          <p>Measures Mouth Aspect Ratio (MAR) continuously to catch early signs of driver exhaustion before microsleep occurs on long highway stretches.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon violet">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          </div>
+          <h3>YOLOv8 Phone Detection</h3>
+          <p>Runs real-time object detection to spot handheld mobile phone usage with configurable confidence thresholds and bounding-box diagnostics.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </div>
+          <h3>Head Tilt Monitoring</h3>
+          <p>Calculates true vertical inclination angle between facial landmarks to flag nodding off or prolonged downward gaze accurately without false triggers.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon emerald">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          </div>
+          <h3>Fleet Command Analytics</h3>
+          <p>Monitor all vehicles, review 7-day alert trends, filter by severity, acknowledge incidents, export CSV reports, and track dashcam status from one portal.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <h3>Privacy-First Architecture</h3>
+          <p>Raw camera frames are processed strictly in memory on the vehicle device. Only lightweight structured alert metadata reaches your encrypted database.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="section" id="how-it-works">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">Architecture</div>
+        <h2>From Dashcam Frame to Fleet Insight</h2>
+        <p>Designed to be simple to deploy across a single research webcam or an entire commercial fleet.</p>
+      </div>
+
+      <div class="steps-grid">
+        <div class="step-card">
+          <span class="step-num">STEP 01</span>
+          <h3>In-Cabin Edge Detection</h3>
+          <p>The Python AI module captures frames from the vehicle webcam using OpenCV, running MediaPipe face landmarks and YOLOv8 phone detection locally with audio warning feedback.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">STEP 02</span>
+          <h3>Secure Cloud Ingestion</h3>
+          <p>When a risk threshold persists, only the structured JSON event (vehicle ID, alert type, severity, timestamp) is posted asynchronously to the FastAPI backend on Vercel.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">STEP 03</span>
+          <h3>Protected Fleet Dashboard</h3>
+          <p>Fleet operators sign in with bcrypt-secured credentials and HttpOnly session cookies to inspect analytics, register vehicles, resolve alerts, and export logs.</p>
+        </div>
+      </div>
+
+      <div class="tech-bar">
+        <span class="tech-pill">FastAPI + Python</span>
+        <span class="tech-pill">PostgreSQL / SQLAlchemy</span>
+        <span class="tech-pill">MediaPipe Face Landmarker</span>
+        <span class="tech-pill">YOLOv8 Ultralytics</span>
+        <span class="tech-pill">OpenCV</span>
+        <span class="tech-pill">Vercel Serverless</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA BANNER -->
+  <section class="section">
+    <div class="container">
+      <div class="cta-banner">
+        <h2>Ready to Monitor Your Fleet with Confidence?</h2>
+        <p>Create your admin account in seconds to access the SafeDriveVisionAI Command Dashboard, register dashcams, and simulate live alerts right away.</p>
+        <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;">
+          <a href="{% if user %}/dashboard{% else %}/signup{% endif %}" class="btn btn-primary btn-lg">
+            {% if user %}Go to Dashboard{% else %}Create Free Account{% endif %}
+          </a>
+          <a href="/contact" class="btn btn-secondary btn-lg">Contact Support</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

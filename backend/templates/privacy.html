@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main>
+  <section class="page-hero">
+    <div class="container">
+      <div class="section-kicker">Legal &amp; Trust</div>
+      <h1>Privacy Policy</h1>
+      <p>Effective Date: April 2026 &middot; Last Updated: December 2026 &middot; SafeDriveVisionAI is built with privacy-by-design at the core of our driver monitoring pipeline.</p>
+    </div>
+  </section>
+
+  <section class="container">
+    <div class="privacy-layout">
+      <aside class="toc">
+        <h3>On This Page</h3>
+        <a href="#overview">1. Overview</a>
+        <a href="#edge-processing">2. Edge-First Video Processing</a>
+        <a href="#data-collected">3. Information We Collect</a>
+        <a href="#how-used">4. How We Use Information</a>
+        <a href="#security">5. Security &amp; Encryption</a>
+        <a href="#infrastructure">6. Hosting &amp; Databases</a>
+        <a href="#retention">7. Data Retention &amp; Rights</a>
+        <a href="#contact-privacy">8. Privacy Contact</a>
+      </aside>
+
+      <article class="privacy-article">
+        <section id="overview">
+          <h2>1. Overview</h2>
+          <p>SafeDriveVisionAI ("we", "our", "us") provides real-time driver drowsiness, distraction, yawning, and mobile-phone detection software along with a fleet safety command dashboard. This Privacy Policy explains how information is handled when you visit our website, create an administrator account, submit a contact inquiry, or connect an AI monitoring device.</p>
+        </section>
+
+        <section id="edge-processing">
+          <h2>2. Edge-First Video Processing</h2>
+          <div class="privacy-highlight">
+            <strong>Key Commitment:</strong> SafeDriveVisionAI does <strong>not</strong> record, upload, stream, or store live webcam video, facial images, or biometric templates on our cloud servers.
+          </div>
+          <p>Computer vision inference (OpenCV, MediaPipe facial landmark ratios, and YOLOv8 object detection) executes strictly inside local volatile memory on the vehicle's camera device. Video frames are discarded immediately after computing numerical indicators (EAR, MAR, head tilt angle, and phone presence).</p>
+        </section>
+
+        <section id="data-collected">
+          <h2>3. Information We Collect</h2>
+          <ul>
+            <li><strong>Account Information:</strong> Username, optional full name, optional email address, and a salted bcrypt password hash stored in our database. We never store plaintext passwords.</li>
+            <li><strong>Vehicle &amp; Dashcam Metadata:</strong> Vehicle registration number, assigned dashcam identifier, optional driver display name, vehicle model, and operational status.</li>
+            <li><strong>Safety Alert Events:</strong> Vehicle ID, alert category (<code>DROWSINESS</code>, <code>YAWNING</code>, <code>PHONE</code>, <code>HEAD_TILT</code>), severity level, concise diagnostic details (e.g. EAR value), acknowledgment state, and UTC timestamp.</li>
+            <li><strong>Contact Inquiries:</strong> Name, email address, subject, and message submitted through the Contact page.</li>
+            <li><strong>Session Cookies:</strong> A single strictly necessary <code>HttpOnly</code> cookie (<code>sdv_session</code>) used solely to keep you authenticated in the Command Dashboard.</li>
+          </ul>
+        </section>
+
+        <section id="how-used">
+          <h2>4. How We Use Information</h2>
+          <p>We use collected information strictly to:</p>
+          <ul>
+            <li>Authenticate authorized fleet administrators and protect the Dashboard from unauthorized access.</li>
+            <li>Display live alerts, fleet status summaries, and historical safety trend charts.</li>
+            <li>Enable CSV export of safety incident logs for internal fleet reviews.</li>
+            <li>Respond to technical support and partnership inquiries submitted via our Contact page.</li>
+          </ul>
+          <p>We do <strong>not</strong> sell, rent, or trade your personal data to advertisers or third-party data brokers.</p>
+        </section>
+
+        <section id="security">
+          <h2>5. Security &amp; Encryption</h2>
+          <ul>
+            <li>Passwords are hashed with <strong>bcrypt</strong> using per-user salts and industry-standard work factors.</li>
+            <li>Dashboard access is strictly gated by server-verified HMAC-SHA256 signed <code>HttpOnly</code> session tokens.</li>
+            <li>Alert ingestion endpoints support an optional secret API key (<code>INGEST_API_KEY</code>) via the <code>x-api-key</code> header.</li>
+            <li>All production traffic is served over HTTPS/TLS via Vercel, and external PostgreSQL connections use encrypted transport.</li>
+          </ul>
+        </section>
+
+        <section id="infrastructure">
+          <h2>6. Hosting &amp; Third-Party Infrastructure</h2>
+          <p>SafeDriveVisionAI runs on Vercel's serverless Python platform with a connected PostgreSQL database provider (such as Neon, Supabase, or Render PostgreSQL) configured by the deployment owner. These providers act solely as infrastructure processors under their respective security and privacy agreements.</p>
+        </section>
+
+        <section id="retention">
+          <h2>7. Data Retention &amp; Your Rights</h2>
+          <p>Authenticated administrators can delete vehicles, individual alerts, and contact messages directly from the SafeDriveVisionAI Dashboard at any time. To request full account deletion or a copy of your stored records, please reach out through our <a href="/contact" style="color:var(--cyan-400);text-decoration:underline;">Contact page</a>.</p>
+        </section>
+
+        <section id="contact-privacy">
+          <h2>8. Contact About Privacy</h2>
+          <p>If you have any questions about this Privacy Policy or how SafeDriveVisionAI protects driver privacy, email us at <a href="mailto:support@safedrivevisionai.com" style="color:var(--cyan-400);">support@safedrivevisionai.com</a> or send a message via our <a href="/contact" style="color:var(--cyan-400);text-decoration:underline;">Contact page</a>.</p>
+        </section>
+      </article>
+    </div>
+  </section>
+</main>
+{% endblock %}

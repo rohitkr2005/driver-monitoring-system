@@ -1,0 +1,448 @@
+{% extends "base.html" %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="dash-shell">
+  <!-- SIDEBAR -->
+  <aside class="dash-sidebar" id="dashSidebar">
+    <a href="/" class="brand">
+      <span class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <circle cx="12" cy="11" r="2.6"/>
+        </svg>
+      </span>
+      <span>SafeDrive<span class="brand-accent">VisionAI</span></span>
+    </a>
+
+    <nav class="dash-nav" aria-label="Dashboard Navigation">
+      <button class="dash-nav-btn active" data-tab="overview">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Overview
+      </button>
+      <button class="dash-nav-btn" data-tab="vehicles">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17h14v-5l-2-5H7l-2 5v5z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>
+        Vehicles
+      </button>
+      <button class="dash-nav-btn" data-tab="alerts">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Alerts
+        <span class="dash-nav-badge hidden" id="navAlertBadge">0</span>
+      </button>
+      <button class="dash-nav-btn" data-tab="messages">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        Messages
+        <span class="dash-nav-badge hidden" id="navMsgBadge" style="background:rgba(34,211,238,0.2);color:var(--cyan-400);">0</span>
+      </button>
+      <button class="dash-nav-btn" data-tab="setup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        AI Setup &amp; Account
+      </button>
+    </nav>
+
+    <div class="dash-user-card">
+      <div class="dash-user-info">
+        <span class="user-avatar" style="width:34px;height:34px;">{{ user.username[0] }}</span>
+        <div style="min-width:0;">
+          <div style="font-size:0.9rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ user.full_name or user.username }}</div>
+          <div style="font-size:0.76rem;color:var(--text-500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@{{ user.username }} · {{ user.role }}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a href="/" class="btn btn-secondary btn-sm" style="flex:1;">Home</a>
+        <button id="logoutBtn" class="btn btn-danger btn-sm" style="flex:1;">Logout</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="dash-main">
+    <header class="dash-topbar">
+      <div class="dash-topbar-left">
+        <button class="mobile-toggle" id="sidebarToggleBtn" aria-label="Toggle sidebar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <h1 id="dashHeading">Command Overview</h1>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="badge badge-success" id="systemStatusBadge">
+          <span class="pulse-dot" style="width:6px;height:6px;"></span>
+          {{ db_status.engine | upper }} READY
+        </span>
+        <button class="btn btn-secondary btn-sm" id="openSimulateBtn">+ Simulate Alert</button>
+        <button class="btn btn-primary btn-sm" id="openAddVehicleTopBtn">+ Add Vehicle</button>
+      </div>
+    </header>
+
+    <main class="dash-content">
+      <!-- OVERVIEW TAB -->
+      <section id="tab-overview">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Total Vehicles</div>
+              <div class="kpi-value" id="kpiVehicles">0</div>
+              <div class="kpi-sub"><span id="kpiActiveVehicles">0</span> active on road</div>
+            </div>
+            <div class="card-icon" style="margin:0;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17h14v-5l-2-5H7l-2 5v5z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Total Alerts Logged</div>
+              <div class="kpi-value" id="kpiTotalAlerts">0</div>
+              <div class="kpi-sub"><span id="kpiAlertsToday">0</span> logged today</div>
+            </div>
+            <div class="card-icon amber" style="margin:0;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Critical Incidents</div>
+              <div class="kpi-value" id="kpiCritical" style="color:var(--rose-400);">0</div>
+              <div class="kpi-sub">Drowsiness &amp; phone alerts</div>
+            </div>
+            <div class="card-icon rose" style="margin:0;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Unacknowledged</div>
+              <div class="kpi-value" id="kpiUnack" style="color:var(--cyan-400);">0</div>
+              <div class="kpi-sub">Awaiting operator review</div>
+            </div>
+            <div class="card-icon emerald" style="margin:0;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">7-Day Alert Activity</div>
+              <button class="btn btn-ghost btn-sm" id="refreshOverviewBtn">Refresh</button>
+            </div>
+            <div class="chart-box">
+              <canvas id="trendChart"></canvas>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Alerts by Detection Type</div>
+            </div>
+            <div class="chart-box">
+              <canvas id="typeChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Recent Safety Alerts</div>
+            <button class="btn btn-secondary btn-sm" data-switch-tab="alerts">View All Alerts</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Vehicle</th>
+                  <th>Alert Type</th>
+                  <th>Severity</th>
+                  <th>Details</th>
+                  <th>Timestamp</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="recentAlertsBody">
+                <tr><td colspan="7" class="empty-state">Loading recent alerts...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VEHICLES TAB -->
+      <section id="tab-vehicles" class="hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Registered Fleet Vehicles</div>
+            <button class="btn btn-primary btn-sm" id="openAddVehicleBtn">+ Register Vehicle</button>
+          </div>
+
+          <div class="toolbar">
+            <input type="text" class="input" id="vehicleSearch" placeholder="Search vehicle no, dashcam, driver..." />
+            <select class="select" id="vehicleStatusFilter">
+              <option value="">All Statuses</option>
+              <option value="active">Active</option>
+              <option value="maintenance">Maintenance</option>
+              <option value="offline">Offline</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Vehicle No</th>
+                  <th>Dashcam ID</th>
+                  <th>Driver</th>
+                  <th>Model</th>
+                  <th>Status</th>
+                  <th>Registered</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="vehiclesTableBody">
+                <tr><td colspan="7" class="empty-state">Loading vehicles...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ALERTS TAB -->
+      <section id="tab-alerts" class="hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Live Safety Alerts Feed</div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--text-400);cursor:pointer;">
+                <input type="checkbox" id="autoRefreshAlerts" />
+                Auto-refresh (5s)
+              </label>
+              <button class="btn btn-secondary btn-sm" id="exportCsvBtn">Export CSV</button>
+              <button class="btn btn-primary btn-sm" id="openSimulateBtn2">+ Simulate Alert</button>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <input type="text" class="input" id="alertSearch" placeholder="Search vehicle or details..." />
+            <select class="select" id="alertSeverityFilter">
+              <option value="">All Severities</option>
+              <option value="critical">Critical</option>
+              <option value="warning">Warning</option>
+              <option value="info">Info</option>
+            </select>
+            <select class="select" id="alertTypeFilter">
+              <option value="">All Types</option>
+              <option value="DROWSINESS">Drowsiness</option>
+              <option value="PHONE">Phone Usage</option>
+              <option value="YAWNING">Yawning</option>
+              <option value="HEAD_TILT">Head Tilt</option>
+              <option value="SYSTEM_TEST">System Test</option>
+            </select>
+            <select class="select" id="alertAckFilter">
+              <option value="">All States</option>
+              <option value="false">Unacknowledged</option>
+              <option value="true">Acknowledged</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Vehicle</th>
+                  <th>Type</th>
+                  <th>Severity</th>
+                  <th>Details</th>
+                  <th>Timestamp</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="alertsTableBody">
+                <tr><td colspan="8" class="empty-state">Loading alerts...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- MESSAGES TAB -->
+      <section id="tab-messages" class="hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Contact Support Inbox</div>
+            <button class="btn btn-ghost btn-sm" id="refreshMessagesBtn">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>From</th>
+                  <th>Subject &amp; Message</th>
+                  <th>Received</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="messagesTableBody">
+                <tr><td colspan="5" class="empty-state">Loading messages...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI SETUP & ACCOUNT TAB -->
+      <section id="tab-setup" class="hidden">
+        <div class="charts-grid" style="grid-template-columns:1.2fr 0.8fr;">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Connect Your Edge AI Camera Module</div>
+              <button class="btn btn-secondary btn-sm" id="copyAlertUrlBtn">Copy Endpoint URL</button>
+            </div>
+            <p style="color:var(--text-400);font-size:0.92rem;margin-bottom:16px;">
+              Point <code>ai_module/driver_ai.py</code> to this SafeDriveVisionAI deployment so drowsiness, yawning, head-tilt, and phone alerts stream directly into this dashboard.
+            </p>
+
+            <label class="form-label">Alert Ingestion Endpoint</label>
+            <div class="code-block" id="alertEndpointCode" style="margin-bottom:18px;">{{ alert_api_url }}</div>
+
+            <label class="form-label">Run on Windows PowerShell (using virtual environment)</label>
+            <div class="code-block" style="margin-bottom:18px;">$env:ALERT_API_URL="{{ alert_api_url }}"
+$env:VEHICLE_ID="RJ14AB1234"
+.\venv\Scripts\python.exe ai_module/driver_ai.py</div>
+
+            <label class="form-label">Optional API Key Authentication</label>
+            <p style="color:var(--text-400);font-size:0.86rem;">
+              Set <code>INGEST_API_KEY</code> in your Vercel Environment Variables, then pass <code>$env:INGEST_API_KEY="your-secret"</code> on the camera device so only authorized dashcams can send alerts.
+            </p>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title" style="margin-bottom:16px;">Account &amp; System Info</div>
+            <div style="display:flex;flex-direction:column;gap:12px;font-size:0.9rem;">
+              <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:10px;">
+                <span style="color:var(--text-400);">Username</span>
+                <span class="mono">{{ user.username }}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:10px;">
+                <span style="color:var(--text-400);">Full Name</span>
+                <span>{{ user.full_name or "—" }}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:10px;">
+                <span style="color:var(--text-400);">Email</span>
+                <span>{{ user.email or "—" }}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:10px;">
+                <span style="color:var(--text-400);">Database Engine</span>
+                <span class="badge badge-info">{{ db_status.engine | upper }}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding-bottom:4px;">
+                <span style="color:var(--text-400);">API Docs</span>
+                <a href="/docs" target="_blank" style="color:var(--cyan-400);">/docs (Swagger)</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ADD / EDIT VEHICLE MODAL -->
+<div class="modal-backdrop hidden" id="vehicleModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="vehicleModalTitle" style="font-size:1.25rem;">Register Vehicle</h2>
+      <button type="button" class="modal-close" data-close-modal="vehicleModal">&times;</button>
+    </div>
+    <div id="vehicleModalError" class="alert-banner error hidden"></div>
+    <form id="vehicleForm">
+      <input type="hidden" id="editVehicleId" />
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="vNo">Vehicle Number *</label>
+          <input class="input" type="text" id="vNo" placeholder="RJ14AB1234" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="vCam">Dashcam ID *</label>
+          <input class="input" type="text" id="vCam" placeholder="CAM-001" required />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="vDriver">Driver Name</label>
+          <input class="input" type="text" id="vDriver" placeholder="e.g. Amit Sharma" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="vModel">Vehicle Model</label>
+          <input class="input" type="text" id="vModel" placeholder="e.g. Tata Prima" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="vStatus">Status</label>
+        <select class="select" id="vStatus">
+          <option value="active">Active</option>
+          <option value="maintenance">Maintenance</option>
+          <option value="offline">Offline</option>
+        </select>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+        <button type="button" class="btn btn-secondary" data-close-modal="vehicleModal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="vehicleSaveBtn">Save Vehicle</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- SIMULATE ALERT MODAL -->
+<div class="modal-backdrop hidden" id="simulateModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 style="font-size:1.25rem;">Simulate Driver Alert</h2>
+      <button type="button" class="modal-close" data-close-modal="simulateModal">&times;</button>
+    </div>
+    <p style="color:var(--text-400);font-size:0.88rem;margin-bottom:16px;">Test your database pipeline and live alert feed without connecting a physical webcam.</p>
+    <form id="simulateForm">
+      <div class="form-group">
+        <label class="form-label" for="simVehicle">Vehicle ID *</label>
+        <input class="input" type="text" id="simVehicle" value="RJ14AB1234" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="simType">Alert Type *</label>
+        <select class="select" id="simType">
+          <option value="DROWSINESS">DROWSINESS (Critical)</option>
+          <option value="PHONE">PHONE (Critical)</option>
+          <option value="YAWNING">YAWNING (Warning)</option>
+          <option value="HEAD_TILT">HEAD_TILT (Warning)</option>
+          <option value="SYSTEM_TEST">SYSTEM_TEST (Info)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="simDetails">Details</label>
+        <input class="input" type="text" id="simDetails" value="Simulated test alert from SafeDriveVisionAI dashboard" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+        <button type="button" class="btn btn-secondary" data-close-modal="simulateModal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Send Alert</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/dashboard.js"></script>
+{% endblock %}
