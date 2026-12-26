@@ -1,13 +1,18 @@
+import hmac
 import os
+import urllib.request
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from backend import database
+from backend.models import KeepAlive
 from backend.routes import alert, auth, contact, pages, vehicle
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -94,3 +99,55 @@ def health_check():
     finally:
         if db is not None:
             db.close()
+
+
+@app.get("/api/keep-alive")
+def keep_alive(
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(database.get_db),
+):
+    """Lightweight daily heartbeat for Vercel Cron to prevent Supabase free-tier inactivity pausing."""
+    cron_secret = os.environ.get("CRON_SECRET", "").strip()
+    if cron_secret:
+        expected = f"Bearer {cron_secret}"
+        if not authorization or not hmac.compare_digest(authorization, expected):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid cron authorization header.",
+            )
+
+    now = datetime.now(timezone.utc)
+    row = db.query(KeepAlive).filter(KeepAlive.id == 1).first()
+    if row is None:
+        row = KeepAlive(id=1, last_ping_at=now, ping_count=1)
+        db.add(row)
+    else:
+        row.last_ping_at = now
+        row.ping_count = (row.ping_count or 0) + 1
+    db.commit()
+
+    # Optional: also ping Supabase REST API gateway if credentials are provided
+    rest_pinged = False
+    supabase_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    supabase_key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
+    if supabase_url and supabase_key:
+        try:
+            req = urllib.request.Request(
+                f"{supabase_url}/rest/v1/keep_alive?select=id&limit=1",
+                headers={
+                    "apikey": supabase_key,
+                    "Authorization": f"Bearer {supabase_key}",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                rest_pinged = 200 <= resp.status < 300
+        except Exception:
+            rest_pinged = False
+
+    return {
+        "status": "ok",
+        "database": "sqlite" if database.IS_SQLITE else "postgresql",
+        "last_ping_at": now.isoformat(),
+        "ping_count": row.ping_count,
+        "supabase_rest_pinged": rest_pinged,
+    }

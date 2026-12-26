@@ -54,3 +54,11 @@ class ContactMessage(Base):
     message = Column(Text, nullable=False)
     status = Column(String(32), default="new", nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class KeepAlive(Base):
+    __tablename__ = "keep_alive"
+
+    id = Column(Integer, primary_key=True)
+    last_ping_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    ping_count = Column(Integer, default=1, nullable=False)

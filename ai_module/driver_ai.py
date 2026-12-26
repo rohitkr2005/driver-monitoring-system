@@ -107,7 +107,8 @@ def play_alert() -> None:
 
 
 # ---------------- YOLO (PHONE DETECTION) ----------------
-YOLO_MODEL_PATH = os.environ.get("YOLO_MODEL_PATH", str(ROOT_DIR / "yolov8n.pt"))
+DEFAULT_YOLO_PATH = SCRIPT_DIR / "yolov8n.pt" if (SCRIPT_DIR / "yolov8n.pt").exists() else ROOT_DIR / "yolov8n.pt"
+YOLO_MODEL_PATH = os.environ.get("YOLO_MODEL_PATH", str(DEFAULT_YOLO_PATH))
 yolo_model = YOLO(YOLO_MODEL_PATH)
 PHONE_CLASS_ID = 67
 CONF_THRESHOLD = 0.55
